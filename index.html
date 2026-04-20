@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wheels24/7 — Car Showroom DBMS</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --bg2: #1a1d27;
+    --bg3: #22263a;
+    --border: #2e3348;
+    --accent: #4f8ef7;
+    --accent2: #7c3aed;
+    --green: #22c55e;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --text: #e8eaf6;
+    --text2: #8b91b0;
+    --radius: 10px;
+  }
+
+  body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; }
+
+  /* SIDEBAR */
+  #sidebar {
+    width: 220px; min-height: 100vh; background: var(--bg2);
+    border-right: 1px solid var(--border); display: flex; flex-direction: column;
+    position: fixed; top: 0; left: 0; z-index: 100;
+  }
+  .logo { padding: 22px 20px 16px; border-bottom: 1px solid var(--border); }
+  .logo h1 { font-size: 18px; font-weight: 700; color: var(--accent); letter-spacing: 1px; }
+  .logo p  { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  nav { flex: 1; padding: 12px 0; overflow-y: auto; }
+  nav a {
+    display: flex; align-items: center; gap: 10px; padding: 10px 20px;
+    color: var(--text2); text-decoration: none; font-size: 13.5px;
+    border-left: 3px solid transparent; transition: all .15s;
+    cursor: pointer;
+  }
+  nav a:hover   { color: var(--text); background: var(--bg3); }
+  nav a.active  { color: var(--accent); border-left-color: var(--accent); background: var(--bg3); font-weight: 600; }
+  nav a .icon   { font-size: 16px; width: 20px; text-align: center; }
+  .nav-section  { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--text2); padding: 14px 20px 4px; }
+
+  /* MAIN */
+  #main { margin-left: 220px; flex: 1; padding: 28px 32px; min-height: 100vh; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* TOPBAR */
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+  .topbar h2 { font-size: 20px; font-weight: 600; }
+  .topbar p  { font-size: 13px; color: var(--text2); margin-top: 2px; }
+
+  /* STAT CARDS */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); gap: 14px; margin-bottom: 24px; }
+  .stat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+  .stat-card .label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: .06em; }
+  .stat-card .value { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .stat-card .sub   { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .c-blue  { color: var(--accent); }
+  .c-green { color: var(--green); }
+  .c-amber { color: var(--amber); }
+  .c-red   { color: var(--red); }
+  .c-purple{ color: #a78bfa; }
+
+  /* CHARTS ROW */
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 24px; }
+  .chart-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
+  .chart-card h3 { font-size: 13px; color: var(--text2); margin-bottom: 14px; text-transform: uppercase; letter-spacing: .06em; }
+  canvas { max-height: 200px; }
+
+  /* TABLE */
+  .table-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .table-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px; border-bottom: 1px solid var(--border); gap: 10px; flex-wrap: wrap;
+  }
+  .table-toolbar h3 { font-size: 14px; font-weight: 600; }
+  .toolbar-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: var(--bg3); color: var(--text2); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 10px 14px; text-align: left; white-space: nowrap; }
+  td { padding: 10px 14px; border-top: 1px solid var(--border); color: var(--text); vertical-align: middle; }
+  tr:hover td { background: var(--bg3); }
+
+  /* BADGE */
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; }
+  .badge-green  { background: #14532d; color: #86efac; }
+  .badge-amber  { background: #451a03; color: #fcd34d; }
+  .badge-red    { background: #450a0a; color: #fca5a5; }
+  .badge-blue   { background: #1e3a5f; color: #93c5fd; }
+  .badge-purple { background: #2e1065; color: #c4b5fd; }
+
+  /* BUTTONS */
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 7px; font-size: 13px; font-weight: 500; border: none; cursor: pointer; transition: all .15s; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #3b7de8; }
+  .btn-success { background: #15803d; color: #fff; }
+  .btn-success:hover { background: #166534; }
+  .btn-danger  { background: transparent; color: var(--red); border: 1px solid var(--red); font-size: 12px; padding: 4px 10px; }
+  .btn-danger:hover { background: var(--red); color: #fff; }
+  .btn-ghost   { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-console { background: linear-gradient(135deg, #4f8ef7, #7c3aed); color: #fff; }
+
+  /* INPUTS */
+  input, select, textarea {
+    background: var(--bg3); border: 1px solid var(--border); color: var(--text);
+    border-radius: 7px; padding: 8px 12px; font-size: 13px; outline: none;
+    transition: border .15s; font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  input::placeholder, textarea::placeholder { color: var(--text2); }
+  .search-input { width: 220px; }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.7);
+    display: flex; align-items: center; justify-content: center; z-index: 999;
+    display: none;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 28px; width: 480px; max-width: 95vw; max-height: 85vh; overflow-y: auto; }
+  .modal h3 { font-size: 16px; font-weight: 600; margin-bottom: 20px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group.full { grid-column: 1/-1; }
+  .form-group label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: .06em; }
+  .form-group input, .form-group select, .form-group textarea { width: 100%; }
+  .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+
+  /* ACID BADGE */
+  .acid-note { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 8px; font-size: 12px; margin-top: 12px; }
+  .acid-success { background: #14532d; color: #86efac; border: 1px solid #15803d; }
+  .acid-error   { background: #450a0a; color: #fca5a5; border: 1px solid #7f1d1d; }
+
+  /* SQL CONSOLE */
+  #console-wrap { display: flex; flex-direction: column; gap: 16px; }
+  #sql-editor {
+    background: #0d1117; border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px; font-family: 'Cascadia Code','Fira Code','Courier New', monospace;
+    font-size: 13px; color: #e6edf3; min-height: 140px; resize: vertical;
+    outline: none; line-height: 1.6;
+  }
+  #sql-editor:focus { border-color: var(--accent); }
+  .console-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .preset-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .preset-btn { font-size: 11px; padding: 5px 10px; background: var(--bg3); border: 1px solid var(--border); color: var(--text2); border-radius: 6px; cursor: pointer; transition: all .15s; }
+  .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+  #console-result { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .result-header { padding: 10px 16px; background: var(--bg3); font-size: 12px; color: var(--text2); display: flex; justify-content: space-between; }
+  .result-body { overflow-x: auto; max-height: 360px; overflow-y: auto; }
+  .result-body table th { background: #0d1117; }
+
+  /* TOAST */
+  #toast { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+  .toast-item { padding: 12px 18px; border-radius: 10px; font-size: 13px; font-weight: 500; animation: slideIn .2s ease; max-width: 320px; }
+  .toast-item.success { background: #14532d; color: #86efac; border: 1px solid #15803d; }
+  .toast-item.error   { background: #450a0a; color: #fca5a5; border: 1px solid #7f1d1d; }
+  @keyframes slideIn { from { transform: translateX(40px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* LOADING */
+  .loading { text-align: center; padding: 40px; color: var(--text2); font-size: 14px; }
+  .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .6s linear infinite; margin-right: 8px; vertical-align: middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* RESPONSIVE */
+  @media(max-width: 768px) {
+    #sidebar { width: 100%; min-height: auto; position: relative; }
+    #main { margin-left: 0; padding: 16px; }
+    .charts-row { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside id="sidebar">
+  <div class="logo">
+    <h1>⚙ WHEELS24/7</h1>
+    <p>Car Showroom DBMS</p>
+  </div>
+  <nav>
+    <a class="active" onclick="showPage('dashboard')"><span class="icon">📊</span> Dashboard</a>
+    <div class="nav-section">Inventory</div>
+    <a onclick="showPage('cars')"><span class="icon">🚗</span> Cars</a>
+    <a onclick="showPage('inventory')"><span class="icon">📦</span> Stock Status</a>
+    <div class="nav-section">People</div>
+    <a onclick="showPage('customers')"><span class="icon">👥</span> Customers</a>
+    <a onclick="showPage('leads')"><span class="icon">🎯</span> Leads</a>
+    <a onclick="showPage('employees')"><span class="icon">👔</span> Employees</a>
+    <div class="nav-section">Operations</div>
+    <a onclick="showPage('sales')"><span class="icon">💰</span> Sales</a>
+    <a onclick="showPage('testdrives')"><span class="icon">🔑</span> Test Drives</a>
+    <a onclick="showPage('service')"><span class="icon">🔧</span> Service</a>
+    <div class="nav-section">Advanced</div>
+    <a onclick="showPage('reports')"><span class="icon">📈</span> Reports</a>
+    <a onclick="showPage('stocklog')"><span class="icon">⚡</span> Trigger Log</a>
+    <a onclick="showPage('console')" style="color:#a78bfa"><span class="icon">💻</span> SQL Console</a>
+  </nav>
+</aside>
+
+<!-- MAIN -->
+<main id="main">
+
+  <!-- DASHBOARD -->
+  <div id="page-dashboard" class="page active">
+    <div class="topbar"><div><h2>Dashboard</h2><p>Wheels24/7 Overview</p></div></div>
+    <div class="stats-grid" id="dash-stats"><div class="loading"><span class="spinner"></span>Loading...</div></div>
+    <div class="charts-row">
+      <div class="chart-card"><h3>Monthly Revenue</h3><canvas id="chart-revenue"></canvas></div>
+      <div class="chart-card"><h3>Top Selling Cars</h3><canvas id="chart-cars"></canvas></div>
+    </div>
+  </div>
+
+  <!-- CARS -->
+  <div id="page-cars" class="page">
+    <div class="topbar"><div><h2>Cars</h2><p>Manage car inventory</p></div></div>
+    <div class="table-card">
+      <div class="table-toolbar">
+        <h3>All Cars</h3>
+        <div class="toolbar-right">
+          <input type="text" class="search-input" id="car-search" placeholder="Search brand / model..." oninput="loadCars()">
+          <button class="btn btn-primary" onclick="openModal('modal-add-car')">+ Add Car</button>
+        </div>
+      </div>
+      <div class="tbl-wrap"><div id="cars-table"><div class="loading"><span class="spinner"></span>Loading...</div></div></div>
+    </div>
+  </div>
+
+  <!-- INVENTORY -->
+  <div id="page-inventory" class="page">
+    <div class="topbar"><div><h2>Stock Status</h2><p>Live inventory view</p></div></div>
+    <div class="table-card">
+      <div class="table-toolbar"><h3>vw_inventory</h3><span style="font-size:11px;color:var(--text2)">Auto-updated by triggers</span></div>
+      <div class="tbl-wrap"><div id="inventory-table"><div class="loading"><span class="spinner"></span>Loading...</div></div></div>
+    </div>
+  </div>
+
+  <!-- CUSTOMERS -->
+  <div id="page-customers" class="page">
+    <div class="topbar"><div><h2>Customers</h2><p>Customer records</p></div></div>
+    <div class="table-card">
+      <div class="table-toolbar">
+        <h3>All Customers</h3>
+        <button class="btn btn-primary" onclick="openModal('modal-add-customer')">+ Add Customer</button>
+      </div>
+      <div class="tbl-wrap"><div id="customers-table"><div class="loading"><span class="spinner"></span>Loading...</div></div></div>
+    </div>
+  </div>
+
+  <!-- LEADS -->
+  <div id="page-leads" class="page">
+    <div class="topbar"><div><h2>Leads</h2><p>Customers with test drives but no purchase (LEFT JOIN)</p></div></div>
+    <div class="table-card">
+      <div class="table-toolbar"><h3>vw_leads</h3></div>
+      <div class="tbl-wrap"><div id="leads-table"><div class="loading"><span class="spinner"></span>Loading...</div></div></div>
+    </div>
+  </div>
+
+  <!-- EMPLOYEES -->
+  <div id="page-employees" class="page">
+    <div class="topbar"><div><h2>Employees</h2><p>Staff management</p></div></div>
+    <div class="table-card">
+      <div class="table-toolbar">
+        <h3>All Employees</h3>
+        <button class="btn btn-primary" onclick="openModal('modal-add-employee')">+ Add Employee</button>
+      </div>
+      <div class="tbl-wrap"><div id="employees-table"><div class="loading"><span class="spinner"></span>Loading...</div></div></div>
+    </div>
+  </div>
+
+  <!-- SALES -->
+  <div id="page-sales" class="page">
+    <div class="topbar"><div><h2>Sales</h2><p>ACID transactions — BEGIN / COMMIT / ROLLBACK</p></div></div>
+    <div class="table-card">
+      <div class="table-toolbar">
+        <h3>All Sales — vw_sales_detail</h3>
+        <button class="btn btn-success" onclick="openModal('modal-add-sale')">+ Record Sale</button>
+      </div>
+      <div class="tbl-wrap"><div id="sales-table"><div class="loading"><span class="spinner"></span>Loading...</div></div></div>
+    </div>
+  </div>
+
+  <!-- TEST DRIVES -->
+  <div id="page-testdrives" class="page">
+    <div class="topbar"><div><h2>Test Drives</h2></div></div>
+    <div class="table-card">
+      <div class="table-toolbar">
+        <h3>All Test Drives</h3>
+        <button class="btn btn-primary" onclick="openModal('modal-add-td')">+ Schedule</button>
+      </div>
+      <div class="tbl-wrap"><div id="td-table"><div class="loading"><span class="spinner"></span>Loading...</div></div></div>
+    </div>
+  </div>
+
+  <!-- SERVICE -->
+  <div id="page-service" class="page">
+    <div class="topbar"><div><h2>Service Records</h2></div></div>
+    <div class="table-card">
+      <div class="table-toolbar">
+        <h3>All Service Records</h3>
+        <button class="btn btn-primary" onclick="openModal('modal-add-service')">+ Add Record</button>
+      </div>
+      <div class="tbl-wrap"><div id="service-table"><div class="loading"><span class="spinner"></span>Loading...</div></div></div>
+    </div>
+  </div>
+
+  <!-- REPORTS -->
+  <div id="page-reports" class="page">
+    <div class="topbar"><div><h2>Reports</h2><p>Monthly sales summary — vw_monthly_sales</p></div></div>
+    <div class="table-card">
+      <div class="table-toolbar"><h3>Monthly Sales Summary</h3></div>
+      <div class="tbl-wrap"><div id="reports-table"><div class="loading"><span class="spinner"></span>Loading...</div></div></div>
+    </div>
+    <br>
+    <div class="table-card">
+      <div class="table-toolbar"><h3>Top Employees — vw_top_employees</h3></div>
+      <div class="tbl-wrap"><div id="emp-report-table"><div class="loading"><span class="spinner"></span>Loading...</div></div></div>
+    </div>
+  </div>
+
+  <!-- TRIGGER LOG -->
+  <div id="page-stocklog" class="page">
+    <div class="topbar"><div><h2>Trigger Log</h2><p>Auto-entries created by database triggers after each sale / service</p></div></div>
+    <div class="table-card">
+      <div class="table-toolbar"><h3>Stock_Log</h3></div>
+      <div class="tbl-wrap"><div id="stocklog-table"><div class="loading"><span class="spinner"></span>Loading...</div></div></div>
+    </div>
+  </div>
+
+  <!-- SQL CONSOLE -->
+  <div id="page-console" class="page">
+    <div class="topbar">
+      <div><h2>💻 SQL Console</h2><p>Teacher Mode — run any query live</p></div>
+    </div>
+    <div id="console-wrap">
+      <div class="table-card" style="padding:0;overflow:hidden">
+        <div class="table-toolbar">
+          <h3>Query Editor</h3>
+          <div class="toolbar-right">
+            <button class="btn btn-ghost" onclick="clearConsole()">Clear</button>
+            <button class="btn btn-console" onclick="runSQL()">▶ Run Query</button>
+          </div>
+        </div>
+        <div style="padding:16px">
+          <textarea id="sql-editor" placeholder="Type any SQL query here...
+Example: SELECT * FROM vw_sales_detail;"></textarea>
+          <div style="margin-top:10px">
+            <div style="font-size:11px;color:var(--text2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em">Quick presets</div>
+            <div class="preset-btns" id="preset-btns"></div>
+          </div>
+        </div>
+      </div>
+      <div id="console-result" style="display:none">
+        <div class="result-header">
+          <span id="result-meta"></span>
+          <span id="acid-indicator"></span>
+        </div>
+        <div class="result-body" id="result-body"></div>
+        <div id="acid-msg" style="padding:0 16px 12px"></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-add-car">
+  <div class="modal">
+    <h3>Add New Car</h3>
+    <div class="form-grid">
+      <div class="form-group"><label>Brand</label><input id="c-brand" placeholder="e.g. Honda"></div>
+      <div class="form-group"><label>Model</label><input id="c-model" placeholder="e.g. City"></div>
+      <div class="form-group"><label>Year</label><input id="c-year" type="number" value="2024"></div>
+      <div class="form-group"><label>Color</label><input id="c-color" placeholder="e.g. White"></div>
+      <div class="form-group"><label>Fuel Type</label>
+        <select id="c-fuel"><option>Petrol</option><option>Diesel</option><option>Electric</option><option>Hybrid</option><option>CNG</option></select>
+      </div>
+      <div class="form-group"><label>Price (₹)</label><input id="c-price" type="number"></div>
+      <div class="form-group"><label>Stock Qty</label><input id="c-stock" type="number" value="1"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-car')">Cancel</button>
+      <button class="btn btn-primary" onclick="addCar()">Add Car</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-customer">
+  <div class="modal">
+    <h3>Register Customer</h3>
+    <div class="form-grid">
+      <div class="form-group full"><label>Full Name</label><input id="cu-name" placeholder="Full name"></div>
+      <div class="form-group"><label>Phone</label><input id="cu-phone" placeholder="10-digit number"></div>
+      <div class="form-group"><label>Email</label><input id="cu-email" placeholder="email@example.com"></div>
+      <div class="form-group"><label>Date of Birth</label><input id="cu-dob" type="date"></div>
+      <div class="form-group full"><label>Address</label><input id="cu-address" placeholder="City / Address"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-customer')">Cancel</button>
+      <button class="btn btn-primary" onclick="addCustomer()">Register</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-employee">
+  <div class="modal">
+    <h3>Add Employee</h3>
+    <div class="form-grid">
+      <div class="form-group full"><label>Full Name</label><input id="em-name" placeholder="Full name"></div>
+      <div class="form-group"><label>Role</label>
+        <select id="em-role"><option>Sales Executive</option><option>Manager</option><option>Technician</option><option>Receptionist</option></select>
+      </div>
+      <div class="form-group"><label>Salary (₹)</label><input id="em-salary" type="number"></div>
+      <div class="form-group"><label>Hire Date</label><input id="em-hire" type="date"></div>
+      <div class="form-group"><label>Phone</label><input id="em-phone" placeholder="10-digit number"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-employee')">Cancel</button>
+      <button class="btn btn-primary" onclick="addEmployee()">Add</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-sale">
+  <div class="modal">
+    <h3>Record New Sale <span style="font-size:11px;color:var(--accent);margin-left:6px">ACID Transaction</span></h3>
+    <div class="form-grid">
+      <div class="form-group"><label>Car ID</label><input id="s-car" type="number" placeholder="From Cars table"></div>
+      <div class="form-group"><label>Customer ID</label><input id="s-cust" type="number" placeholder="From Customers"></div>
+      <div class="form-group"><label>Employee ID</label><input id="s-emp" type="number" placeholder="From Employees"></div>
+      <div class="form-group"><label>Amount (₹)</label><input id="s-amount" type="number"></div>
+      <div class="form-group"><label>Payment Mode</label>
+        <select id="s-pay"><option>Cash</option><option>Card</option><option>Loan</option><option>UPI</option></select>
+      </div>
+    </div>
+    <div id="sale-acid-msg"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-sale')">Cancel</button>
+      <button class="btn btn-success" onclick="addSale()">Record Sale</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-td">
+  <div class="modal">
+    <h3>Schedule Test Drive</h3>
+    <div class="form-grid">
+      <div class="form-group"><label>Car ID</label><input id="td-car" type="number"></div>
+      <div class="form-group"><label>Customer ID</label><input id="td-cust" type="number"></div>
+      <div class="form-group"><label>Employee ID</label><input id="td-emp" type="number"></div>
+      <div class="form-group"><label>Date</label><input id="td-date" type="date"></div>
+      <div class="form-group full"><label>Feedback / Notes</label><textarea id="td-feedback" rows="2" placeholder="Optional"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-td')">Cancel</button>
+      <button class="btn btn-primary" onclick="addTestDrive()">Schedule</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-service">
+  <div class="modal">
+    <h3>Add Service Record</h3>
+    <div class="form-grid">
+      <div class="form-group"><label>Car ID</label><input id="sv-car" type="number"></div>
+      <div class="form-group"><label>Customer ID</label><input id="sv-cust" type="number"></div>
+      <div class="form-group"><label>Service Date</label><input id="sv-date" type="date"></div>
+      <div class="form-group"><label>Cost (₹)</label><input id="sv-cost" type="number"></div>
+      <div class="form-group full"><label>Description</label><textarea id="sv-desc" rows="2" placeholder="Service details"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-service')">Cancel</button>
+      <button class="btn btn-primary" onclick="addService()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- Chart.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const API = 'php/api.php';
+
+async function req(action, data) {
+  const isGet = !data;
+  const url   = isGet ? `${API}?action=${action}` : API + '?action=' + action;
+  const opts  = isGet ? {} : { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data) };
+  const res  = await fetch(url, opts);
+  const text = await res.text();
+  try { return JSON.parse(text); }
+  catch(e) { return { error: 'Server error: ' + text.substring(0, 200) }; }
+}
+
+function toast(msg, type='success') {
+  const el = document.createElement('div');
+  el.className = `toast-item ${type}`;
+  el.textContent = msg;
+  document.getElementById('toast').appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav a').forEach(a => a.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+  const loaders = { cars: loadCars, inventory: loadInventory, customers: loadCustomers, leads: loadLeads, employees: loadEmployees, sales: loadSales, testdrives: loadTestDrives, service: loadService, reports: loadReports, stocklog: loadStockLog };
+  if (loaders[name]) loaders[name]();
+}
+
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
+
+function makeTable(cols, rows, extraFn) {
+  if (!rows.length) return '<div class="loading">No records found.</div>';
+  let h = cols.map(c => `<th>${c}</th>`).join('');
+  let b = rows.map(r => {
+    let cells = Object.values(r).map((v,i) => {
+      if (extraFn) v = extraFn(cols[i], v, r) ?? v;
+      return `<td>${v ?? '—'}</td>`;
+    }).join('');
+    return `<tr>${cells}</tr>`;
+  }).join('');
+  return `<table><thead><tr>${h}</tr></thead><tbody>${b}</tbody></table>`;
+}
+
+function statusBadge(v) {
+  if (v === 'Available')    return `<span class="badge badge-green">${v}</span>`;
+  if (v === 'Low Stock')    return `<span class="badge badge-amber">${v}</span>`;
+  if (v === 'Out of Stock') return `<span class="badge badge-red">${v}</span>`;
+  return v;
+}
+function fuelBadge(v) {
+  const map = {Petrol:'blue',Diesel:'amber',Electric:'green',Hybrid:'purple',CNG:'blue'};
+  return `<span class="badge badge-${map[v]||'blue'}">${v}</span>`;
+}
+function payBadge(v) {
+  const map = {Cash:'green',UPI:'blue',Card:'purple',Loan:'amber'};
+  return `<span class="badge badge-${map[v]||'blue'}">${v}</span>`;
+}
+function fmt(v) { return Number(v).toLocaleString('en-IN'); }
+
+// DASHBOARD
+async function loadDashboard() {
+  const d = await req('dashboard');
+  document.getElementById('dash-stats').innerHTML = `
+    <div class="stat-card"><div class="label">Total Cars</div><div class="value c-blue">${d.total_cars}</div></div>
+    <div class="stat-card"><div class="label">Customers</div><div class="value c-green">${d.total_customers}</div></div>
+    <div class="stat-card"><div class="label">Total Sales</div><div class="value c-amber">${d.total_sales}</div></div>
+    <div class="stat-card"><div class="label">Revenue</div><div class="value c-purple">₹${fmt(d.total_revenue)}</div></div>
+    <div class="stat-card"><div class="label">Low Stock</div><div class="value c-amber">${d.low_stock}</div><div class="sub">cars need restocking</div></div>
+    <div class="stat-card"><div class="label">Out of Stock</div><div class="value c-red">${d.out_of_stock}</div><div class="sub">cars unavailable</div></div>
+  `;
+  // Revenue chart
+  new Chart(document.getElementById('chart-revenue'), {
+    type: 'bar',
+    data: {
+      labels: d.monthly.map(m => m.month),
+      datasets: [{ label:'Revenue (₹)', data: d.monthly.map(m => m.total_revenue), backgroundColor:'#4f8ef7', borderRadius: 6 }]
+    },
+    options: { plugins:{legend:{display:false}}, scales:{x:{ticks:{color:'#8b91b0'}}, y:{ticks:{color:'#8b91b0',callback:v=>'₹'+Number(v).toLocaleString('en-IN')}}}, responsive:true }
+  });
+  // Top cars chart
+  new Chart(document.getElementById('chart-cars'), {
+    type: 'doughnut',
+    data: {
+      labels: d.top_cars.map(c => c.brand+' '+c.model),
+      datasets: [{ data: d.top_cars.map(c => c.sold), backgroundColor:['#4f8ef7','#7c3aed','#22c55e','#f59e0b','#ef4444'] }]
+    },
+    options: { plugins:{legend:{labels:{color:'#8b91b0',font:{size:11}}}}, responsive:true }
+  });
+}
+
+// CARS
+async function loadCars() {
+  const search = document.getElementById('car-search')?.value || '';
+  const rows   = await req('get_cars' + (search ? `&search=${search}` : ''));
+  document.getElementById('cars-table').innerHTML = makeTable(
+    ['ID','Brand','Model','Year','Color','Fuel','Price (₹)','Stock','Status','Action'],
+    rows,
+    (col, v, row) => {
+      if (col === 'status') return statusBadge(v);
+      if (col === 'fuel_type') return fuelBadge(v);
+      if (col === 'price') return '₹' + fmt(v);
+      if (col === 'Action') return `<button class="btn btn-danger" onclick="deleteCar(${row.car_id})">Delete</button>`;
+      return null;
+    }
+  );
+}
+async function addCar() {
+  const d = { brand:document.getElementById('c-brand').value, model:document.getElementById('c-model').value, year:document.getElementById('c-year').value, color:document.getElementById('c-color').value, fuel_type:document.getElementById('c-fuel').value, price:document.getElementById('c-price').value, stock_qty:document.getElementById('c-stock').value };
+  const r = await req('add_car', d);
+  if (r.success) { toast('Car added!'); closeModal('modal-add-car'); loadCars(); }
+  else toast(r.error, 'error');
+}
+async function deleteCar(id) {
+  if (!confirm('Delete this car?')) return;
+  const r = await req('delete_car', { car_id: id });
+  if (r.success) { toast('Deleted'); loadCars(); }
+  else toast(r.error, 'error');
+}
+
+// INVENTORY
+async function loadInventory() {
+  const rows = await req('get_cars');
+  document.getElementById('inventory-table').innerHTML = makeTable(
+    ['ID','Brand','Model','Year','Color','Fuel','Price (₹)','Stock','Status'],
+    rows,
+    (col, v) => {
+      if (col === 'status') return statusBadge(v);
+      if (col === 'fuel_type') return fuelBadge(v);
+      if (col === 'price') return '₹' + fmt(v);
+      return null;
+    }
+  );
+}
+
+// CUSTOMERS
+async function loadCustomers() {
+  const rows = await req('get_customers');
+  document.getElementById('customers-table').innerHTML = makeTable(
+    ['ID','Name','Phone','Email','Address','DOB','Action'],
+    rows,
+    (col, v, row) => {
+      if (col === 'Action') return `<button class="btn btn-danger" onclick="deleteCustomer(${row.customer_id})">Delete</button>`;
+      return null;
+    }
+  );
+}
+async function addCustomer() {
+  const d = { name:document.getElementById('cu-name').value, phone:document.getElementById('cu-phone').value, email:document.getElementById('cu-email').value, dob:document.getElementById('cu-dob').value, address:document.getElementById('cu-address').value };
+  const r = await req('add_customer', d);
+  if (r.success) { toast('Customer registered!'); closeModal('modal-add-customer'); loadCustomers(); }
+  else toast(r.error, 'error');
+}
+async function deleteCustomer(id) {
+  if (!confirm('Delete this customer?')) return;
+  const r = await req('delete_customer', { customer_id: id });
+  if (r.success) { toast('Deleted'); loadCustomers(); }
+  else toast(r.error, 'error');
+}
+
+// LEADS
+async function loadLeads() {
+  const rows = await req('get_leads');
+  document.getElementById('leads-table').innerHTML = makeTable(
+    ['ID','Name','Phone','Email','Test Drives Done'], rows
+  );
+}
+
+// EMPLOYEES
+async function loadEmployees() {
+  const rows = await req('get_employees');
+  document.getElementById('employees-table').innerHTML = makeTable(
+    ['ID','Name','Role','Salary (₹)','Hire Date','Phone','Action'],
+    rows,
+    (col, v, row) => {
+      if (col === 'salary') return '₹' + fmt(v);
+      if (col === 'Action') return `<button class="btn btn-danger" onclick="deleteEmployee(${row.emp_id})">Delete</button>`;
+      return null;
+    }
+  );
+}
+async function addEmployee() {
+  const d = { name:document.getElementById('em-name').value, role:document.getElementById('em-role').value, salary:document.getElementById('em-salary').value, hire_date:document.getElementById('em-hire').value, phone:document.getElementById('em-phone').value };
+  const r = await req('add_employee', d);
+  if (r.success) { toast('Employee added!'); closeModal('modal-add-employee'); loadEmployees(); }
+  else toast(r.error, 'error');
+}
+async function deleteEmployee(id) {
+  if (!confirm('Delete this employee?')) return;
+  const r = await req('delete_employee', { emp_id: id });
+  if (r.success) { toast('Deleted'); loadEmployees(); }
+  else toast(r.error, 'error');
+}
+
+// SALES
+async function loadSales() {
+  const rows = await req('get_sales');
+  document.getElementById('sales-table').innerHTML = makeTable(
+    ['ID','Date','Car','Customer','Phone','Sold By','Amount (₹)','Payment'],
+    rows,
+    (col, v) => {
+      if (col === 'payment_mode') return payBadge(v);
+      if (col === 'amount') return '₹' + fmt(v);
+      return null;
+    }
+  );
+}
+async function addSale() {
+  document.getElementById('sale-acid-msg').innerHTML = '';
+  const d = { car_id:document.getElementById('s-car').value, customer_id:document.getElementById('s-cust').value, emp_id:document.getElementById('s-emp').value, amount:document.getElementById('s-amount').value, payment_mode:document.getElementById('s-pay').value };
+  const r = await req('add_sale', d);
+  const cls = r.success ? 'acid-success' : 'acid-error';
+  document.getElementById('sale-acid-msg').innerHTML = `<div class="acid-note ${cls}">⚡ ACID: ${r.acid_note}</div>`;
+  if (r.success) { toast('Sale recorded! Stock updated by trigger.'); loadSales(); }
+  else toast(r.error, 'error');
+}
+
+// TEST DRIVES
+async function loadTestDrives() {
+  const rows = await req('get_test_drives');
+  document.getElementById('td-table').innerHTML = makeTable(['ID','Date','Car','Customer','Employee','Feedback'], rows);
+}
+async function addTestDrive() {
+  const d = { car_id:document.getElementById('td-car').value, customer_id:document.getElementById('td-cust').value, emp_id:document.getElementById('td-emp').value, td_date:document.getElementById('td-date').value, feedback:document.getElementById('td-feedback').value };
+  const r = await req('add_test_drive', d);
+  if (r.success) { toast('Test drive scheduled!'); closeModal('modal-add-td'); loadTestDrives(); }
+  else toast(r.error, 'error');
+}
+
+// SERVICE
+async function loadService() {
+  const rows = await req('get_services');
+  document.getElementById('service-table').innerHTML = makeTable(
+    ['ID','Date','Car','Customer','Description','Cost (₹)'],
+    rows, (col, v) => col==='cost' ? '₹'+fmt(v) : null
+  );
+}
+async function addService() {
+  const d = { car_id:document.getElementById('sv-car').value, customer_id:document.getElementById('sv-cust').value, service_date:document.getElementById('sv-date').value, description:document.getElementById('sv-desc').value, cost:document.getElementById('sv-cost').value };
+  const r = await req('add_service', d);
+  if (r.success) { toast('Service record added!'); closeModal('modal-add-service'); loadService(); }
+  else toast(r.error, 'error');
+}
+
+// REPORTS
+async function loadReports() {
+  const monthly = await req('get_monthly_sales');
+  document.getElementById('reports-table').innerHTML = makeTable(
+    ['Month','Total Sales','Revenue (₹)','Avg Value (₹)'],
+    monthly, (col, v) => (col.includes('₹') || col==='Revenue (₹)' || col==='Avg Value (₹)') ? '₹'+fmt(v) : null
+  );
+  const emp = await req('get_top_employees');
+  document.getElementById('emp-report-table').innerHTML = makeTable(
+    ['ID','Name','Role','Total Sales','Revenue (₹)'],
+    emp, (col, v) => col==='revenue_generated' ? '₹'+fmt(v) : null
+  );
+}
+
+// STOCK LOG
+async function loadStockLog() {
+  const rows = await req('get_stock_log');
+  document.getElementById('stocklog-table').innerHTML = makeTable(
+    ['Log ID','Timestamp','Car','Event','Qty Change'],
+    rows,
+    (col, v) => {
+      if (col === 'Event' || col === 'change_type') {
+        const cls = v==='SALE' ? 'badge-blue' : 'badge-amber';
+        return `<span class="badge ${cls}">${v}</span>`;
+      }
+      return null;
+    }
+  );
+}
+
+// SQL CONSOLE
+const PRESETS = [
+  { label:'All Sales', q:'SELECT * FROM vw_sales_detail;' },
+  { label:'Monthly Revenue', q:'SELECT * FROM vw_monthly_sales;' },
+  { label:'Top Employees', q:'SELECT * FROM vw_top_employees;' },
+  { label:'Leads', q:'SELECT * FROM vw_leads;' },
+  { label:'Inventory', q:'SELECT * FROM vw_inventory;' },
+  { label:'Trigger Log', q:'SELECT * FROM Stock_Log ORDER BY logged_at DESC;' },
+  { label:'JOIN Example', q:'SELECT s.sale_id, c.brand, c.model, cu.name AS customer, e.name AS employee, s.amount\nFROM Sales s\nINNER JOIN Cars c ON s.car_id = c.car_id\nINNER JOIN Customers cu ON s.customer_id = cu.customer_id\nINNER JOIN Employees e ON s.emp_id = e.emp_id;' },
+  { label:'Revenue by Fuel', q:'SELECT c.fuel_type, COUNT(*) AS sales, SUM(s.amount) AS revenue\nFROM Sales s INNER JOIN Cars c ON s.car_id=c.car_id\nGROUP BY c.fuel_type ORDER BY revenue DESC;' },
+];
+document.getElementById('preset-btns').innerHTML = PRESETS.map((p,i) => `<button class="preset-btn" onclick="setPreset(${i})">${p.label}</button>`).join('');
+function setPreset(i) { document.getElementById('sql-editor').value = PRESETS[i].q; }
+function clearConsole() { document.getElementById('sql-editor').value=''; document.getElementById('console-result').style.display='none'; }
+
+async function runSQL() {
+  const q = document.getElementById('sql-editor').value.trim();
+  if (!q) { toast('Enter a query first', 'error'); return; }
+  document.getElementById('console-result').style.display = 'block';
+  document.getElementById('result-body').innerHTML = '<div class="loading"><span class="spinner"></span>Running...</div>';
+  document.getElementById('acid-msg').innerHTML = '';
+
+  let r;
+  try {
+    const response = await fetch('php/api.php?action=run_sql', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: q })
+    });
+    const text = await response.text();
+    const clean = text.replace(/^[\s\S]*?({[\s\S]*})/, '$1');
+    r = JSON.parse(clean);
+  } catch(e) {
+    document.getElementById('result-meta').textContent = 'Error';
+    document.getElementById('result-body').innerHTML = '<div style="padding:16px;color:var(--red);font-size:13px">Connection error. Make sure XAMPP is running.</div>';
+    return;
+  }
+
+  if (r.error) {
+    document.getElementById('result-meta').textContent = 'Error';
+    document.getElementById('result-body').innerHTML = '<div style="padding:16px;color:var(--red);font-size:13px">' + r.error + '</div>';
+    if (r.acid_note) document.getElementById('acid-msg').innerHTML = '<div class="acid-note acid-error">⚡ ACID: ' + r.acid_note + '</div>';
+    return;
+  }
+
+  if (r.type === 'select') {
+    document.getElementById('result-meta').textContent = r.rows.length + ' row(s) returned';
+    if (!r.columns.length) { document.getElementById('result-body').innerHTML = '<div class="loading">No results.</div>'; return; }
+    let h = r.columns.map(function(c){ return '<th>' + c + '</th>'; }).join('');
+    let b = r.rows.map(function(row){ return '<tr>' + row.map(function(v){ return '<td>' + (v !== null && v !== undefined ? v : 'NULL') + '</td>'; }).join('') + '</tr>'; }).join('');
+    document.getElementById('result-body').innerHTML = '<table><thead><tr>' + h + '</tr></thead><tbody>' + b + '</tbody></table>';
+  } else {
+    document.getElementById('result-meta').textContent = 'Query OK — ' + r.affected + ' row(s) affected';
+    document.getElementById('result-body').innerHTML = '<div style="padding:16px;color:var(--green);font-size:13px">✔ ' + r.affected + ' row(s) affected</div>';
+    if (r.acid_note) document.getElementById('acid-msg').innerHTML = '<div class="acid-note acid-success">⚡ ACID: ' + r.acid_note + '</div>';
+  }
+}
+
+document.getElementById('sql-editor').addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') runSQL();
+});
+
+// INIT
+loadDashboard();
+</script>
+</body>
+</html>
